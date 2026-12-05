@@ -10,7 +10,6 @@
 #include "esp_timer.h"
 
 Preferences prefs;
-float gBattery = 0;
 uint32_t gBoot = 0;                       // numer uruchomienia urzadzenia (do wyliczania daty sesji)
 StartMode gStartMode = SM_FIRST_CLAP;
 

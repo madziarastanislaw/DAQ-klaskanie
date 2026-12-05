@@ -97,7 +97,6 @@ void sendStatus() {
   d["wifi_enabled"] = wifiOn;
   fillConfig(d["config"].to<JsonObject>());
 
-  d["battery_v"] = round2(gBattery);
   d["time_synced"] = timeValid();
   d["level"] = (int)gLastPeak;          // biezacy poziom (A) - do kalibracji progu
   d["baseline"] = (int)gBaseline;

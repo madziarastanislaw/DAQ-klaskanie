@@ -15,8 +15,6 @@
 #define PIN_BTN_RESET  35
 // Buzzer aktywny
 #define PIN_BUZZER     27
-// Bateria
-// #define PIN_BAT        4
 
 // PARAMETRY
 #define WIFI_SSID         "Klaskacz"

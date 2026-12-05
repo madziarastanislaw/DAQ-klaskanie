@@ -180,20 +180,13 @@ void pollButtons() {
   }
 }
 
-// ================= BATERIA =================
-// void updateBattery() {
-//   uint32_t mv = 0;
-//   for (int i = 0; i < 8; i++) mv += analogReadMilliVolts(PIN_BAT);
-//   gBattery = (mv / 8.0f) * 2.0f / 1000.0f;   // dzielnik 2x100k
-// }
-
 // ================= OLED =================
 void drawDisplay() {
   char l[32];
   uint32_t t = sessionElapsedMs();
   u8g2.clearBuffer();
   u8g2.setFont(u8g2_font_6x10_tf);
-  snprintf(l, sizeof l, "%s %s %.2fV", stateName(S.state), wifiOn ? "WiFi" : "    ", gBattery);
+  snprintf(l, sizeof l, "%s %s", stateName(S.state), wifiOn ? "WiFi" : "    ");
   u8g2.drawStr(0, 9, l);
   snprintf(l, sizeof l, "Czas %lu:%02lu.%lu", (unsigned long)(t / 60000), (unsigned long)((t / 1000) % 60), (unsigned long)((t / 100) % 10));
   u8g2.drawStr(0, 22, l);
@@ -229,7 +222,7 @@ void serialCommands() {
 
 // ================= ZADANIE LOGIKI (rdzen 0) =================
 void logicTask(void*) {
-  uint32_t lastDraw = 0, lastBat = 0;
+  uint32_t lastDraw = 0;
   for (;;) {
     pollButtons();
     serialCommands();
@@ -253,7 +246,6 @@ void logicTask(void*) {
     if (!S.competition && AUTO_STOP_MS && S.state == S_RUNNING && sessionElapsedMs() - S.last_clap_ms > AUTO_STOP_MS)
       handleCommand(CMD_STOP);
 
-    // if (now - lastBat > 2000) { lastBat = now; updateBattery(); }
     if (now - lastDraw > 100) { lastDraw = now; drawDisplay(); }   // ~10 Hz
     vTaskDelay(1);
   }
