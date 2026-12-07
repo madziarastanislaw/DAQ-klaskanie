@@ -1,5 +1,13 @@
 # Weryfikacja frontendu
 
+## Komunikacja z serwerem ESP32
+
+Aplikacja kolejkuje żądania API: następne wysyła dopiero po odczytaniu całej poprzedniej odpowiedzi. Limit czasu żądania biegnie od wysłania, bez czasu oczekiwania w kolejce. Podczas pobierania historii lub wykonywania polecenia odpytywanie statusu czeka; interfejs nadal reaguje na dotyk, ale dane pomiarowe odświeżą się po zakończeniu pobierania. Konfiguracja zawarta w statusie zastępuje dodatkowe `GET /api/config` przy odzyskaniu połączenia.
+
+Test regresji symuluje serwer przyjmujący tylko jedno żądanie naraz oraz pobieranie historii przez 6 s. Sprawdza brak równoległych żądań, brak fałszywego rozłączenia, pobranie oczekującej konfiguracji bez przedwczesnego timeoutu i wznowienie statusu. Test z mockiem nie potwierdza usunięcia przyczyny opóźnień na fizycznym ESP32.
+
+Poprawkę aplikacji trzeba dostarczyć do miejsca, z którego przeglądarka pobiera `app.js`. Dla strony pod `http://192.168.4.1` jest to `Klaskacz/data/app.js` w LittleFS; samo wgranie szkicu Arduino nie aktualizuje tych plików. Przed wgraniem obrazu LittleFS należy wyeksportować potrzebne sesje, ponieważ obraz może zastąpić zapisane pomiary. Po aktualizacji należy ponownie załadować stronę z pominięciem pamięci podręcznej.
+
 Testy używają prawdziwego Chrome headless i lokalnego mock API. Nie wymagają instalowania pakietów npm. Mock odwzorowuje metody, JSON i przejścia stanów z `Klaskacz/api.h`, `session.h`, `config.h` i `Klaskacz.ino`; nie testuje wykonania firmware.
 
 Uruchomienie z katalogu repozytorium (Node.js 22+ i Chrome):
@@ -26,7 +34,7 @@ Weryfikacja w Chrome headless obejmuje:
 - Utratę połączenia bez przejścia na dane DEMO, powrót połączenia i odblokowanie po timeout 4 s.
 - `POST /api/time` z aktualnym `Date.now()` tylko przy braku synchronizacji. Po błędzie maksymalnie dwie dodatkowe próby, po 5 i 15 s od poprzedniego błędu (łącznie 3 próby na połączenie). Test sprawdza odstępy między żądaniami, wyczerpanie limitu oraz udane ponowienie przy stale dostępnym statusie. Potwierdzenie zegara pochodzi z `time_synced` w następnym statusie.
 - Zatrzymanie ponowień po `time_synced: true`, pomijanie synchronizacji po ponownym połączeniu z urządzeniem z ustawionym zegarem, blokadę równoczesnych żądań i anulowanie trwającej synchronizacji przy zmianie źródła na DEMO. Limit prób resetuje się po utracie połączenia lub zastosowaniu źródła danych.
-- Dłuższe timeouty: status i pozostałe operacje 4 s, lista sesji 15 s, szczegóły sesji 30 s. Timer obejmuje również odczyt całego ciała odpowiedzi. Mock wysyła porcjami listę 50 sesji przez 6 s i szczegóły zawierające 10 000 klaśnięć przez 7 s; test potwierdza pobranie całości, działanie statusu i możliwość przełączania zakładek podczas oczekiwania.
+- Dłuższe timeouty: status i pozostałe operacje 4 s, lista sesji 15 s, szczegóły sesji 30 s. Timer obejmuje również odczyt całego ciała odpowiedzi. Mock wysyła porcjami listę 50 sesji przez 6 s i szczegóły zawierające 10 000 klaśnięć przez 7 s; test potwierdza pobranie całości, zachowanie ostatniego statusu bez fałszywego rozłączenia i możliwość przełączania zakładek podczas oczekiwania.
 - Odrzucanie opóźnionego statusu starego połączenia i ochronę ręcznego wyboru przed opóźnionym automatycznym wykrywaniem.
 - Brak nieobsłużonych wyjątków JavaScript, zgodność statycznych identyfikatorów DOM oraz identyczność bajtową HTML/CSS/JS w obu katalogach.
 - Emulację rozmiaru telefonu 320 i 390 px: wszystkie zakładki bez poziomego przewijania całej strony. To test przeglądarkowy, nie test fizycznego telefonu.

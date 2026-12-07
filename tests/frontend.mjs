@@ -11,6 +11,7 @@ import { spawn } from 'node:child_process';
 const root = resolve(import.meta.dirname, '..');
 let available = false, invalidStatus = false, failTime = false, delay = 0;
 let timeDelay = 0, longHistory = false;
+let singleClient = false, activeRequests = 0, maxActiveRequests = 0;
 let config = { sensitivity: 'manual', threshold: 60, start_mode: 'first_clap' };
 let phase = 'idle', synced = false;
 const calls = [];
@@ -43,6 +44,13 @@ const server = createServer(async (req, res) => {
   try {
     const pathname = new URL(req.url, 'http://localhost').pathname;
     if (pathname.startsWith('/api/')) {
+      activeRequests++;
+      maxActiveRequests = Math.max(maxActiveRequests, activeRequests);
+      res.once('close', () => { activeRequests--; });
+      // Unlike Node, the ESP32 WebServer cannot serve concurrent API requests.
+      if (singleClient && activeRequests > 1) {
+        res.writeHead(503).end(); return;
+      }
       const chunks = []; for await (const chunk of req) chunks.push(chunk);
       const text = Buffer.concat(chunks).toString();
       const body = text ? JSON.parse(text) : undefined;
@@ -337,6 +345,24 @@ try {
   await wait('window.detailsDone && state.selected.claps.length === 10000');
   await check('$("clap-rows").children.length === 10000', '10000-clap detail body succeeds after 7s');
   longHistory = false;
+
+  // Keep the only server slot occupied for 6s. The next request must wait
+  // without consuming its own 4s timeout, and polls must not build a backlog.
+  await run('stopPolling()');
+  await wait('!state.pollBusy');
+  await until(() => activeRequests === 0, 'API idle before single-client test');
+  singleClient = true; maxActiveRequests = 0; longHistory = true;
+  const beforeSingleClient = calls.length;
+  await run('window.serialDone=false; window.serialError=null; void Promise.all([api("/api/sessions"), api("/api/config")]).then(()=>window.serialDone=true).catch(e=>window.serialError=e.message); state.pollTimer=setInterval(pollStatus,500)');
+  await pause(4500);
+  await check('!window.serialDone && !window.serialError && state.connectionOk && !state.pollBusy', 'slow single-client download does not cause a false disconnect');
+  assert.equal(calls.slice(beforeSingleClient).filter(c => c.path === '/api/status').length, 0);
+  await wait('window.serialDone || window.serialError');
+  await check('window.serialDone && !window.serialError', 'queued config timeout starts after the six-second download');
+  assert.equal(maxActiveRequests, 1, 'only one API request at a time');
+  singleClient = false; longHistory = false;
+  await until(() => calls.slice(beforeSingleClient).some(c => c.path === '/api/status'), 'polling resumes after download');
+  console.log('PASS single-client ESP32 request queue and polling recovery');
 
   // A stuck request must release pollBusy and permit the next connection.
   delay = 6000;

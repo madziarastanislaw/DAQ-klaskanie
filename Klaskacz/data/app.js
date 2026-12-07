@@ -4,6 +4,8 @@ const $ = (id) => document.getElementById(id);
 const PL = new Intl.NumberFormat('pl-PL', { maximumFractionDigits: 2, minimumFractionDigits: 2 });
 const saved = loadLocal('claplab-settings') || {};
 const TIME_SYNC_RETRY_DELAYS = [5000, 15000];
+let apiQueue = Promise.resolve();
+let apiPending = 0;
 
 const state = {
   source: 'demo',
@@ -233,11 +235,26 @@ function apiTimeout(path) {
   return 4000;
 }
 async function api(path, method='GET', body=undefined, origin=state.origin, options={}) {
+  // ESP32 WebServer handles one client at a time. Include the whole response
+  // body in the queue, and start the timeout only when the request is sent.
+  const version = state.sourceVersion;
+  apiPending++;
+  const request = apiQueue.then(() => {
+    if (version !== state.sourceVersion || options.signal?.aborted) {
+      throw new DOMException('Zmieniono źródło danych', 'AbortError');
+    }
+    return apiRequest(path, method, body, origin, options);
+  });
+  apiQueue = request.catch(() => {});
+  try { return await request; }
+  finally { apiPending--; }
+}
+async function apiRequest(path, method, body, origin, options) {
   const controller = new AbortController();
   const abort = () => controller.abort();
   options.signal?.addEventListener('abort', abort, { once: true });
   if (options.signal?.aborted) abort();
-  const timeout = setTimeout(abort, apiTimeout(path));
+  const timeout = setTimeout(() => controller.abort(new Error(`ESP32 nie odpowiedział w ciągu ${apiTimeout(path) / 1000} s (${path})`)), apiTimeout(path));
   const init = { method, cache: 'no-store', signal: controller.signal, headers: { Accept: 'application/json' } };
   if (body !== undefined) { init.headers['Content-Type'] = 'application/json'; init.body = JSON.stringify(body); }
   try {
@@ -295,14 +312,15 @@ function acceptStatus(result, version) {
   state.connectionOk = true;
   if (ended) { void refreshRanking(); void refreshHistory(); }
   if (reconnected) {
-    void fetchConfig();
+    if (!result.config) void fetchConfig();
     void refreshHistory();
   }
   if (result.time_synced === true) state.timeSync.nextAt = Infinity;
   void syncTime(version);
 }
 async function pollStatus() {
-  if (state.source !== 'esp32' || state.pollBusy) return;
+  // Do not queue polls behind a slow history download or a user command.
+  if (state.source !== 'esp32' || state.pollBusy || apiPending > 0) return;
   const version = state.sourceVersion;
   state.pollBusy = true;
   try {
