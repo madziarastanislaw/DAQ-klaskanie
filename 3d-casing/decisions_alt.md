@@ -87,3 +87,23 @@ The base design (`fusion/Case/`, `print/case_*.stl`) is kept as is.
   (Z 22.5 → 40; was 6 mm long, to Z 28.5). Nut pocket unchanged (Z 20..22.5).
 - Allows coupling screws up to ~M3×25 (counterbore floor Z 13.5 − 0.5 washer → 26 mm to the hole end).
 - Prints without supports: the hole is open at the mating face, which is on top when the top half prints U-down.
+
+---
+
+## A5 — Middle extension (20 mm)
+
+**Date:** 2026-12-07
+**Status:** Implemented in `fusion/CaseAltMiddle/CaseAltMiddle.py` → `print/alt/case_middle.stl` — not yet run in Fusion
+
+- Separate ring part between the bottom and top half: case **50 → 70 mm** tall. Bottom and top halves unchanged.
+- Same footprint (170 × 140, R5), same corner bosses (Ø11 at 6.5 mm inset), same lip as `CaseAlt.py` — constants copied, keep them in sync.
+- **Bottom face = like the top half:** wall 2 mm for the first **3.0 mm** (lip 2.5 + 0.5 clearance) so the bottom half's lip fits in,
+  then a **45° step** out to 3.4 mm (prints without supports).
+- **Top face = like the bottom half:** 3.4 mm walls + lip 1.2 × 2.5 mm, 0.2 clearance, cut Ø11.6 around the bosses.
+- **Bosses:** Ø3.4 through hole full height + **hex nut pocket 5.7 AF × 2.5 mm open at the bottom face** (as in the top half).
+- **Coupling screw:** one long M3 per corner from the bottom half's counterbore, through the extension, into the nut in the **top half**.
+  Shank starts at Z 13.0 (counterbore floor 13.5 − washer 0.5); top nut at Z 40..42.5; top tip hole ends at Z 60.
+  → **M3×30 minimum** (tip 0.5 mm past the nut), **M3×35 recommended**, **M3×45 maximum**.
+- Use **one nut per screw** (the one in the top half). Two captive nuts on one screw would fight each other's thread phase.
+  The extension's pocket stays empty, or holds a nut to bolt bottom + extension alone with an M3×10 (e.g. a fit test).
+- Print: nut-pocket face on the bed, lips up, no supports.
